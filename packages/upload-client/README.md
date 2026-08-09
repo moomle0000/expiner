@@ -78,11 +78,13 @@ interface UploaderConfig {
   apiKey?: string;            // sent as `X-API-Key` (server-to-server)
   token?: string;             // sent as `Authorization: Bearer <jwt>` (browser session)
   endpoint?: string;          // default '/api/files/upload'
-  fetch?: typeof fetch;       // optional, for testing
 }
 ```
 
-`apiKey` and `token` are mutually exclusive. If both are provided, `apiKey` wins — that's the order the server checks them in too.
+> Note: the client uses `XMLHttpRequest` (so it can report upload progress), not `fetch`. There is no `fetch` option — passing one would be ignored.
+```
+
+If both `apiKey` and `token` are provided, `apiKey` wins — that's the order the server checks them in too.
 
 ### `uploader.upload(file, options)`
 
@@ -100,12 +102,13 @@ interface UploadHandle {
 | Field | Type | Notes |
 |---|---|---|
 | `folder` | `string` | Logical sub-folder. Sanitized server-side (no `..`, no slashes). |
+| `category` | `string` | Optional free-text label, sent as a `category` multipart field. Blank → not sent. |
 | `onProgress` | `({ loaded, total, percent }) => void` | Bytes + percent (0-100). `total` may be `0` if the server omits Content-Length. |
 | `fieldName` | `string` | Defaults to `'file'`. |
 | `signal` | `AbortSignal` | Alternative to `.cancel()`. |
-| `headers` | `Record<string,string>` | Extra headers. Auth + `X-Folder` are managed by the client and override any values you set with the same name. |
+| `headers` | `Record<string,string>` | Extra headers. Auth (`X-API-Key`/`Authorization`) and `X-Folder` are set by the client first; headers passed here are applied last and win on name collisions. |
 
-**Resolved value:** the `data` field of the server's `{ data, message }` envelope — i.e. the `UploadedFile` record with `shortUrl`, `_id`, `fileType`, `size`, etc. **Not** the full envelope. Use `result.shortUrl` directly.
+**Resolved value:** the `data` field of the server's `{ data, message }` envelope — i.e. the `UploadedFile` record with `shortUrl`, `_id`, `fileType`, `size`, `category` (optional), etc. **Not** the full envelope. Use `result.shortUrl` directly.
 
 ### `uploader.publicUrl(shortUrl)`
 
