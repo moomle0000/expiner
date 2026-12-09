@@ -12,17 +12,21 @@
 ```
 GET    /api/files[?category=]       -> getFiles           (apiKeyAuth, owner-scoped; optional category query filter)
 GET    /api/files/type/:type       -> getFilesByType     (apiKeyAuth, owner-scoped, validates enum)
-GET    /api/files/:id.:ext?        -> getFileById        (apiKeyAuth, owner-scoped, streams file)
+GET    /api/files/:id.:ext?        -> getFileById        (public; no auth required; looks up by _id or shortUrl; streams inline)
+GET    /api/files/:id              -> getFileById        (public; no auth required; streams inline)
 POST   /api/files/upload           -> uploadFile         (apiKeyAuth, multer field 'file')
 DELETE /api/files/:id              -> deleteFile         (apiKeyAuth, owner-scoped, removes from disk)
-GET    /api/files/:id/download     -> downloadFile       (apiKeyAuth, owner-scoped, res.download)
-GET    /info/:shortUrl             -> getFileByShortUrl  (apiKeyAuth, owner-scoped JSON)
-GET    /f/:shortUrl.:ext?          -> viewFile           (public; Cloudinary-style; increments views)
+GET    /api/files/:id/download     -> downloadFile       (public; no auth required; increments downloads, sends attachment)
+GET    /f/:shortUrl.:ext?          -> viewFile           (public; no auth required; increments views, streams inline)
+GET    /f/:shortUrl                -> viewFile           (public; no auth required; increments views, streams inline)
+GET    /f/:shortUrl/download       -> downloadFileByShortUrl (public; no auth required; increments downloads, sends attachment)
+GET    /info/:shortUrl             -> getFileByShortUrl  (public; no auth required JSON metadata incl. publicUrl + shortUrlPath)
 GET    /                            -> serves public/index.html
 ```
 
 ## Domain-specific rules
-- **Auth:** identical to images — `/api/...` and `/info/...` are gated by `apiKeyAuth` which accepts either an `X-API-Key` (or `?api_key=` query) for server-to-server, or `Authorization: Bearer <jwt>` for browser sessions. `/f/:shortUrl` is public.
+- **Auth:** `/api/files` (list), `/api/files/type/:type` (list by type), `POST /api/files/upload`, and `DELETE /api/files/:id` are gated by `apiKeyAuth` and scoped to `createdBy = req.user.id`. Single-file stream (`/api/files/:id[.:ext]`), single-file download (`/api/files/:id/download`), short-URL stream (`/f/:shortUrl[.:ext]`), short-URL download (`/f/:shortUrl/download`), and metadata (`/info/:shortUrl`) are **public** (no login or API key required).
+- **Inline viewing in browser:** `isInlineSafe(mime)` in `@utils/fileCategory` returns `true` for all non-active-content MIME types (`image/*` except `image/svg+xml`, `video/*`, `audio/*`, `application/pdf`, `text/plain`, etc.), so images and files open directly in the browser when visited or embedded in HTML. Only active-content types (`text/html`, `image/svg+xml`, `application/xhtml+xml`, `application/xml`, `text/xml`, `application/javascript`, `text/javascript`) use `Content-Disposition: attachment`.
 - **Storage path:** `uploads/<user.folderSlug>/<X-Folder header, sanitized>/<random8hex>.<ext>` — same convention as images.
 - **Classification:** `categorize(ext)` from `@utils/fileCategory` populates `fileType` (image/document/video/audio/archive/executable/other). `fileType` was previously set client-side via `getFileType(mimetype)` in the controller — that helper is no longer used.
 - **Short URL:** `crypto.randomBytes(6).toString('hex')` with collision-detection loop (in service, not controller).

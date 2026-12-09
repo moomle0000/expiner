@@ -70,7 +70,7 @@ Nested `agents/<domain>/AGENTS.md` files contain path-dense domain references.
 ## Cross-cutting / shared infrastructure
 
 ### Middleware (applied in `src/app.ts`)
-- `cors()` — permissive (ORIGIN = *), applied globally
+- `cors` / open cross-origin headers — applied in `src/app.ts` (reflects any requesting `Origin` with `Access-Control-Allow-Credentials: true` or `*`, allows all methods/headers, answers `OPTIONS` with `204`)
 - `express.json({ limit: '1mb' })` — body parser for JSON requests; **required for `req.body` to be populated** (no JSON parser was the cause of an early 500 on `/auth/signup`)
 - `express.urlencoded({ extended: true, limit: '1mb' })` — for form-encoded bodies
 - `express.static('/img')`, `express.static('/')`, `express.static('/photos')` — all serve `uploads/images/` (legacy, kept for old files; new files live under `uploads/<userFolderSlug>/`)

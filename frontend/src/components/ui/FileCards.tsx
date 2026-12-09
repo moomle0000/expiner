@@ -491,7 +491,7 @@ function FileCard({
             noOfLines={1}
             flex="1"
           >
-            /f/{f.shortUrl}
+            /f/{f.shortUrl}{f.extension ?? ""}
           </Text>
           <CopyButton value={publicUrl(f)} />
         </HStack>

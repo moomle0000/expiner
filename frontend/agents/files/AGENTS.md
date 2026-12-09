@@ -38,8 +38,9 @@ admin sees their own files through the same hook.
 - `API_BASE_URL` — `src/lib/endpoints.ts` (used to build absolute stream/download/public URLs)
 
 ## Rules
-- Image previews use the auth'd stream URL (`/api/files/:id<ext?>`) with the bearer cookie; non-image files render a `FileIcon` keyed off the detected `mimetype`.
-- The copyable "public" link is always `${API_BASE_URL}/f/:shortUrl<ext?>` — this is the no-auth variant and increments the `views` counter.
+- Single-file view/stream (`/api/files/:id<ext?>`), single-file download (`/api/files/:id/download`), and short-URL public view (`/f/:shortUrl<ext?>`) are **public** (require no login or API key) and serve files with `Content-Disposition: inline` (except active HTML/SVG/XML/JS types) so images and files open directly in the browser or embedded in HTML across any connected project.
+- Image previews use `/api/files/:id<ext?>` (or `/f/:shortUrl<ext?>`); non-image files render a `FileIcon` keyed off the detected `mimetype`.
+- The copyable "public" link on each card is `${API_BASE_URL}/f/:shortUrl<ext?>`, and displays `/f/{shortUrl}{extension}`.
 - The "Download" link is `${API_BASE_URL}/api/files/:id/download` and increments the `downloads` counter.
 - The dropzone uploads sequentially inside a single function call and emits one success toast per batch, not per file.
 - The dropzone's `X-Folder` header is only sent when the `folder` prop is non-empty.

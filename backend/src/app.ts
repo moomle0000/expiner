@@ -60,17 +60,42 @@ export class App {
     // this.app.use(morgan(LOG_FORMAT, { stream }));
     // this.app.use(cors());
 
+    // Disable CORS restrictions completely so requests can be sent from any website.
+    // If an Origin header is present (browser fetch/XHR), reflect it and allow credentials;
+    // otherwise allow all origins ('*').
+    this.app.use((req, res, next) => {
+      const origin = req.headers.origin;
+      res.header('Access-Control-Allow-Origin', origin || '*');
+      if (origin) {
+        res.header('Access-Control-Allow-Credentials', 'true');
+        res.header('Vary', 'Origin');
+      }
+      res.header(
+        'Access-Control-Allow-Methods',
+        'GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS',
+      );
+      res.header(
+        'Access-Control-Allow-Headers',
+        (req.headers['access-control-request-headers'] as string) ||
+          'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-API-Key, X-Folder, Cookie',
+      );
+      res.header(
+        'Access-Control-Expose-Headers',
+        'Content-Disposition, Content-Type, Content-Length, Cache-Control',
+      );
+
+      if (req.method === 'OPTIONS') {
+        res.sendStatus(204);
+        return;
+      }
+      next();
+    });
+
     // Required so req.cookies is populated — used by /auth/verify to read the
     // session JWT stored in the `Authorization` cookie. Without this middleware
     // req.headers.cookie is the raw string and req.cookies is undefined.
     this.app.use(cookieParser());
 
-    this.app.use(
-      cors({
-        origin: allowedOrigins, // مصفوفة
-        credentials: true, // مطلوب إذا كنت ترسل كوكي
-      }),
-    );
     this.app.use(express.json({ limit: '1mb' }));
     this.app.use(express.urlencoded({ extended: true, limit: '1mb' }));
     this.app.use('/img', express.static(IMAGE_STORAGE_PATH));

@@ -90,20 +90,24 @@ export const categoryFromMime = (mime: string | null | undefined): FileCategory 
   return 'other';
 };
 
-const INLINE_SAFE_MIMES = new Set<string>([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'image/bmp',
-  'application/pdf',
+const ACTIVE_UNSAFE_MIMES = new Set<string>([
+  'image/svg+xml',
+  'text/html',
+  'application/xhtml+xml',
+  'application/xml',
+  'text/xml',
+  'application/javascript',
+  'text/javascript',
+  'application/x-javascript',
 ]);
 
 export const isInlineSafe = (mime: string | null | undefined): boolean => {
   if (!mime) return false;
-  // SVG and HTML carry stored-XSS risk; never inline them
-  if (mime === 'image/svg+xml' || mime === 'text/html' || mime === 'application/xhtml+xml') return false;
-  return INLINE_SAFE_MIMES.has(mime);
+  const lower = mime.toLowerCase().trim();
+  // Only block active-content types that carry stored-XSS risk (HTML, SVG, XML, JS).
+  // Every other image, video, audio, PDF, text, or document file can open inline in the browser.
+  if (ACTIVE_UNSAFE_MIMES.has(lower)) return false;
+  return true;
 };
 
 // strip a caller-supplied sub-folder of anything that could be used for path traversal,

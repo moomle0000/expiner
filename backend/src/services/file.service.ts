@@ -17,22 +17,42 @@ export class FileService {
     return FileModel.find(filter).sort({ createdAt: -1 });
   }
 
-  public async findFileById(fileId: string, userId: string): Promise<File> {
+  public async findFileById(fileId: string, _userId?: string): Promise<File> {
     if (!fileId) throw new HttpException(400, 'File ID is required');
-    const findFile = await FileModel.findOne({ _id: fileId, createdBy: userId });
+    const cleanId = fileId.includes('.') ? fileId.split('.')[0] : fileId.trim();
+    let findFile: File | null = null;
+    if (/^[a-f0-9]{24}$/i.test(cleanId)) {
+      findFile = await FileModel.findById(cleanId);
+    }
+    if (!findFile) {
+      findFile = await FileModel.findOne({ shortUrl: cleanId });
+    }
     if (!findFile) throw new HttpException(404, 'File not found');
     return findFile;
   }
 
-  public async findFileByShortUrl(shortUrl: string, userId: string): Promise<File> {
+  public async findFileByShortUrl(shortUrl: string, _userId?: string): Promise<File> {
     if (!shortUrl) throw new HttpException(400, 'Short URL is required');
-    const findFile = await FileModel.findOne({ shortUrl, createdBy: userId });
+    const clean = shortUrl.includes('.') ? shortUrl.split('.')[0] : shortUrl.trim();
+    let findFile: File | null = null;
+    if (/^[a-f0-9]{24}$/i.test(clean)) {
+      findFile = await FileModel.findById(clean);
+    }
+    if (!findFile) {
+      findFile = await FileModel.findOne({ shortUrl: clean });
+    }
     if (!findFile) throw new HttpException(404, 'File not found');
     return findFile;
   }
 
-  public async findByShortUrlPublic(shortUrl: string): Promise<File | null> {
-    return FileModel.findOne({ shortUrl });
+  public async findByShortUrlPublic(shortUrlOrId: string): Promise<File | null> {
+    if (!shortUrlOrId) return null;
+    const clean = shortUrlOrId.includes('.') ? shortUrlOrId.split('.')[0] : shortUrlOrId.trim();
+    if (/^[a-f0-9]{24}$/i.test(clean)) {
+      const byId = await FileModel.findById(clean);
+      if (byId) return byId;
+    }
+    return FileModel.findOne({ shortUrl: clean });
   }
 
   public async findFilesByType(fileType: string, userId: string): Promise<File[]> {
@@ -101,10 +121,14 @@ export class FileService {
     return deleted;
   }
 
-  public async incrementDownload(fileId: string, userId: string): Promise<File> {
-    if (!fileId) throw new HttpException(400, 'File ID is required');
+  public async incrementDownload(fileIdOrShortUrl: string, _userId?: string): Promise<File> {
+    if (!fileIdOrShortUrl) throw new HttpException(400, 'File ID is required');
+    const cleanId = fileIdOrShortUrl.includes('.')
+      ? fileIdOrShortUrl.split('.')[0]
+      : fileIdOrShortUrl.trim();
+    const filter = /^[a-f0-9]{24}$/i.test(cleanId) ? { _id: cleanId } : { shortUrl: cleanId };
     const updated = await FileModel.findOneAndUpdate(
-      { _id: fileId, createdBy: userId },
+      filter,
       { $inc: { downloads: 1 } },
       { new: true },
     );
@@ -112,10 +136,14 @@ export class FileService {
     return updated;
   }
 
-  public async incrementViews(fileId: string, userId: string): Promise<File> {
-    if (!fileId) throw new HttpException(400, 'File ID is required');
+  public async incrementViews(fileIdOrShortUrl: string, _userId?: string): Promise<File> {
+    if (!fileIdOrShortUrl) throw new HttpException(400, 'File ID is required');
+    const cleanId = fileIdOrShortUrl.includes('.')
+      ? fileIdOrShortUrl.split('.')[0]
+      : fileIdOrShortUrl.trim();
+    const filter = /^[a-f0-9]{24}$/i.test(cleanId) ? { _id: cleanId } : { shortUrl: cleanId };
     const updated = await FileModel.findOneAndUpdate(
-      { _id: fileId, createdBy: userId },
+      filter,
       { $inc: { views: 1 } },
       { new: true },
     );

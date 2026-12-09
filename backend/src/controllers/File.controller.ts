@@ -16,6 +16,7 @@ const sendStoredFile = (res: Response, filePath: string, originalName: string, m
   const headers: Record<string, string> = {
     'Content-Type': resolvedMime,
     'Cache-Control': 'public, max-age=86400',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
   };
   if (isInlineSafe(resolvedMime)) {
     headers['Content-Disposition'] = `inline; filename="${originalName}"`;
@@ -75,24 +76,38 @@ export class FileController {
     }
   };
 
-  // /api/files/:id.:ext? — owner-scoped
+  // /api/files/:id.:ext? — public (anyone with the link can view/open in browser)
   public getFileById = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
-      const userId = userIdOf(req);
-      const fileId: string = req.params.id;
-      const file = await this.fileService.findFileById(fileId, userId);
+      const rawId = req.params.id || '';
+      const fileId = rawId.includes('.') ? rawId.split('.')[0] : rawId;
+      const file = await this.fileService.findFileById(fileId);
+      const ownerId = req.user ? userIdOf(req) : null;
+      if (!ownerId || file.createdBy?.toString() !== ownerId) {
+        if (file._id) {
+          FileModel.findByIdAndUpdate(file._id, { $inc: { views: 1 } }).catch(() => {});
+        }
+      }
       sendStoredFile(res, file.path, file.originalName, file.mimetype);
     } catch (error) {
-      next(error);
+      if ((error as any)?.code === 'ENOENT') {
+        res.status(404).send('File not found');
+      } else {
+        next(error);
+      }
     }
   };
 
   public getFileByShortUrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
-      const userId = userIdOf(req);
       const shortUrl: string = req.params.shortUrl;
-      const file = await this.fileService.findFileByShortUrl(shortUrl, userId);
-      res.status(200).json({ data: file, message: 'findOne' });
+      const file = await this.fileService.findFileByShortUrl(shortUrl);
+      const fileObj = file.toObject ? file.toObject() : { ...(file as any) };
+      delete fileObj.path;
+      delete fileObj.__v;
+      fileObj.publicUrl = `/api/files/${file._id}${file.extension || ''}`;
+      fileObj.shortUrlPath = `/f/${file.shortUrl}${file.extension || ''}`;
+      res.status(200).json({ data: fileObj, message: 'findOne' });
     } catch (error) {
       next(error);
     }
@@ -101,7 +116,8 @@ export class FileController {
   // public — anyone with the short URL can view (Cloudinary default)
   public viewFile = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const shortUrl: string = req.params.shortUrl;
+      const rawShortUrl = req.params.shortUrl || '';
+      const shortUrl = rawShortUrl.includes('.') ? rawShortUrl.split('.')[0] : rawShortUrl;
       const file = await this.fileService.findByShortUrlPublic(shortUrl);
       if (!file) {
         res.status(404).send('File not found');
@@ -122,9 +138,20 @@ export class FileController {
 
   public downloadFile = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
-      const userId = userIdOf(req);
-      const fileId: string = req.params.id;
-      const file = await this.fileService.incrementDownload(fileId, userId);
+      const rawId = req.params.id || '';
+      const cleanId = rawId.includes('.') ? rawId.split('.')[0] : rawId;
+      const file = await this.fileService.incrementDownload(cleanId);
+      res.download(path.resolve(file.path), file.originalName);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public downloadFileByShortUrl = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const rawShortUrl = req.params.shortUrl || '';
+      const cleanShortUrl = rawShortUrl.includes('.') ? rawShortUrl.split('.')[0] : rawShortUrl;
+      const file = await this.fileService.incrementDownload(cleanShortUrl);
       res.download(path.resolve(file.path), file.originalName);
     } catch (error) {
       next(error);
